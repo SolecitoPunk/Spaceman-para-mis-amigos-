@@ -2,6 +2,9 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import random
+from pathlib import Path
+
+import streamlit.components.v1 as components
 
 # CONFIGURACIÓN DE LA PÁGINA
 st.set_page_config(page_title="Analizador y Simulador - Spaceman", layout="wide")
@@ -13,7 +16,11 @@ st.write(
 )
 
 # Crear pestañas para organizar la aplicación
-tab1, tab2 = st.tabs(["📊 Análisis de Markov (Datos Históricos)", "🎲 Simulador PRNG (Dinámica del Juego)"])
+tab1, tab2, tab3 = st.tabs([
+    "📊 Análisis de Markov (Datos Históricos)",
+    "🎲 Simulador PRNG (Dinámica del Juego)",
+    "🎮 Jugar Spaceman (demo)",
+])
 
 # ==========================================
 # PESTAÑA 1: ANÁLISIS DE MARKOV
@@ -141,3 +148,16 @@ with tab2:
             )
         else:
             st.info("Ingresa los 5 valores previos y presiona el botón para simular el siguiente choque.")
+
+# ==========================================
+# PESTAÑA 3: JUEGO SPACEMAN (DEMO)
+# ==========================================
+with tab3:
+    st.header("Spaceman: simulador jugable")
+    st.caption(
+        "Créditos ficticios, sin dinero real. El saldo se guarda en tu navegador. "
+        "La sección «Estadísticas» del juego genera una secuencia de estados 1/2/3 "
+        "que puedes comparar con el análisis de Markov de la primera pestaña."
+    )
+    juego_html = (Path(__file__).parent / "spaceman.html").read_text(encoding="utf-8")
+    components.html(juego_html, height=1050, scrolling=True)
