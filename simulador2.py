@@ -16,10 +16,11 @@ st.write(
 )
 
 # Crear pestañas para organizar la aplicación
-tab1, tab2, tab3 = st.tabs([
+tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Análisis de Markov (Datos Históricos)",
     "🎲 Simulador PRNG (Dinámica del Juego)",
     "🎮 Jugar Spaceman (demo)",
+    "💎 Jugar Mines (demo)",
 ])
 
 # ==========================================
@@ -161,3 +162,15 @@ with tab3:
     )
     juego_html = (Path(__file__).parent / "spaceman.html").read_text(encoding="utf-8")
     components.html(juego_html, height=1050, scrolling=True)
+
+# ==========================================
+# PESTAÑA 4: JUEGO MINES (DEMO)
+# ==========================================
+with tab4:
+    st.header("Mines: simulador jugable")
+    st.caption(
+        "Créditos ficticios, sin dinero real. Elige tablero y número de minas, destapa diamantes "
+        "y cobra antes de encontrar una mina. El saldo se guarda en tu navegador."
+    )
+    mines_html = (Path(__file__).parent / "mines.html").read_text(encoding="utf-8")
+    components.html(mines_html, height=1100, scrolling=True)
