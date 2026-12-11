@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mines · Simulador con créditos demo</title>
+<style>
+:root{
+  --bg:#07131f;--panel:#0d2133;--panel2:#143049;--line:#1f4563;--field:#081a29;
+  --txt:#e6f4ff;--mut:#8fb3cc;--green:#2fe0a0;--red:#ff4d6d;--yellow:#ffd23f;--cyan:#4de3ff;
+  --tile:#17405f;--tile2:#1d5078;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(ellipse at top,#0e2a42 0%,var(--bg) 60%);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;min-height:100vh}
+button{font:inherit;cursor:pointer;border:none;color:inherit;background:none}
+input,select{font:inherit}
+input:disabled,button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:rgba(5,15,25,.7);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:900;letter-spacing:4px;font-size:22px;background:linear-gradient(90deg,#4de3ff,#2fe0a0,#ffd23f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.demo{font-size:11px;color:var(--mut);margin-left:8px}
+.top-right{display:flex;gap:8px;align-items:center}
+.balance{background:var(--panel2);padding:6px 14px;border-radius:20px;font-weight:800}
+.balance span{color:var(--green)}
+.pill{background:var(--panel2);padding:6px 12px;border-radius:20px;font-weight:700;font-size:13px}
+
+.main{display:grid;grid-template-columns:290px minmax(0,1fr) 310px;gap:14px;padding:14px 16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+
+/* Controles */
+.controls{padding:14px;display:flex;flex-direction:column;gap:12px}
+.modes{display:flex;background:var(--field);border-radius:10px;padding:3px}
+.modes button{flex:1;padding:8px;border-radius:8px;font-weight:800;color:var(--mut)}
+.modes button.on{background:var(--panel2);color:#fff}
+.lbl{font-size:12px;color:var(--mut);font-weight:800;letter-spacing:.5px;margin-bottom:6px;display:flex;justify-content:space-between}
+.amount{display:flex;align-items:center;background:var(--field);border-radius:10px;border:1px solid var(--line);padding:3px}
+.amount input{flex:1;min-width:0;background:transparent;border:none;color:#fff;text-align:center;font-weight:800;font-size:18px;outline:none}
+.step{width:34px;height:34px;background:var(--panel2);border-radius:8px;font-size:18px;font-weight:800}
+.quick{display:flex;gap:6px;margin-top:6px}
+.quick button{flex:1;background:var(--panel2);padding:6px 0;border-radius:8px;font-weight:800;font-size:12px}
+.sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sizes button{background:var(--panel2);padding:8px 0;border-radius:8px;font-weight:800}
+.sizes button.on{background:var(--cyan);color:#05202b}
+.mines-row{display:flex;gap:8px;align-items:center}
+.mines-row input[type=range]{flex:1;accent-color:var(--red)}
+.mines-row .mval{width:44px;text-align:center;font-weight:900;font-size:18px;color:var(--red)}
+.main-btn{width:100%;min-height:62px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:19px;transition:filter .1s}
+.main-btn *{pointer-events:none}
+.main-btn small{font-size:13px;font-weight:700;opacity:.9}
+.main-btn.bet{background:linear-gradient(180deg,#36e0a8,#14a87a);color:#03241a}
+.main-btn.cash{background:linear-gradient(180deg,#ffd23f,#ff9f1c);color:#2a1a00}
+.main-btn.stop{background:linear-gradient(180deg,#ff6b81,#d63b55);color:#fff}
+.main-btn:hover:not(:disabled){filter:brightness(1.08)}
+.sec-btn{width:100%;padding:10px;border-radius:10px;background:var(--panel2);font-weight:800}
+.sec-btn:hover:not(:disabled){filter:brightness(1.15)}
+.mini{width:80px;background:var(--field);border:1px solid var(--line);border-radius:6px;color:#fff;padding:5px 6px;text-align:right}
+.auto-info{font-size:12px;color:var(--mut);line-height:1.5}
+.auto-info b{color:#fff}
+
+/* Tablero */
+.board-wrap{padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ladder{width:100%;display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.rung{flex:0 0 auto;min-width:64px;text-align:center;padding:6px 8px;border-radius:8px;background:var(--field);border:1px solid var(--line);font-size:12px;font-weight:800;color:var(--mut);font-variant-numeric:tabular-nums}
+.rung i{display:block;font-style:normal;font-size:10px;font-weight:700;opacity:.7}
+.rung.done{background:rgba(47,224,160,.15);border-color:rgba(47,224,160,.5);color:var(--green)}
+.rung.next{border-color:var(--yellow);color:var(--yellow)}
+.info{font-size:13px;color:var(--mut);min-height:18px;text-align:center}
+.info b{color:#fff}
+.board{position:relative;width:min(100%,540px);aspect-ratio:1;display:grid;gap:var(--gap,8px);padding:var(--gap,8px);background:rgba(3,12,20,.55);border-radius:16px;border:1px solid var(--line)}
+.tile{position:relative;border-radius:12%;background:linear-gradient(180deg,var(--tile2),var(--tile));box-shadow:inset 0 -4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;transition:transform .08s,filter .1s}
+.tile{min-width:0;min-height:0;overflow:hidden}
+.tile svg{position:absolute;inset:16%;width:68%;height:68%;pointer-events:none}
+.tile.live{cursor:pointer}
+.tile.live:hover{filter:brightness(1.25);transform:translateY(-2px)}
+.tile.gem{background:linear-gradient(180deg,#0f5a4c,#0b3f37);box-shadow:inset 0 0 0 2px rgba(47,224,160,.6)}
+.tile.gem svg,.tile.boom svg{animation:pop .28s ease-out}
+.tile.boom{background:radial-gradient(circle,#ff6b81,#8a1830);box-shadow:0 0 18px rgba(255,77,109,.8)}
+.tile.ghost{background:linear-gradient(180deg,#123349,#0e2a3d);box-shadow:none}
+.tile.ghost svg{opacity:.35;transform:scale(.8)}
+.tile.sel{box-shadow:inset 0 0 0 3px var(--yellow)}
+.tile.sel::after{content:"";position:absolute;width:18%;height:18%;border-radius:50%;background:var(--yellow);top:8%;right:8%}
+.tile.pickable{cursor:pointer}
+.tile.pickable:hover{filter:brightness(1.2)}
+@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 26px;border-radius:14px;text-align:center;pointer-events:none;animation:pop .3s ease-out;box-shadow:0 10px 40px rgba(0,0,0,.6);min-width:180px}
+.banner.win{background:linear-gradient(180deg,#1fd69a,#0e8f66);color:#03241a}
+.banner.max{background:linear-gradient(180deg,#ffe066,#ffb703);color:#2a1a00}
+.banner.lose{background:linear-gradient(180deg,#ff6b81,#b3253f);color:#fff}
+.banner .b1{font-size:34px;font-weight:900}
+.banner .b2{font-size:16px;font-weight:800;margin-top:2px}
+.banner.fade{transition:opacity .5s;opacity:0}
+
+/* Lateral */
+.side{display:flex;flex-direction:column;max-height:720px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:10px 4px;color:var(--mut);font-weight:800;font-size:13px}
+.tabs button.on{color:#fff;box-shadow:inset 0 -2px 0 var(--cyan)}
+.tabbody{flex:1;overflow:auto;padding:8px 10px;min-height:200px}
+.rowb{display:grid;grid-template-columns:44px 1fr 58px 66px;gap:4px;padding:6px;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums;align-items:center}
+.rowb span:nth-child(n+3){text-align:right}
+.rowb.hdr{color:var(--mut);font-weight:800}
+.rowb.won{background:rgba(47,224,160,.1)}
+.rowb.won .w{color:var(--green);font-weight:800}
+.rowb.lost .w{color:var(--red);font-weight:800}
+.ptab{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.ptab th{color:var(--mut);text-align:right;padding:5px 4px;position:sticky;top:-8px;background:var(--panel)}
+.ptab td{text-align:right;padding:4px;border-bottom:1px dashed var(--line)}
+.ptab th:first-child,.ptab td:first-child{text-align:left}
+.stat{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line)}
+.stat b{font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mut);margin:8px 2px;line-height:1.45}
+.empty{color:var(--mut);text-align:center;padding:20px 0}
+.toasts{position:fixed;top:60px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;z-index:5}
+.toast{background:rgba(255,77,109,.95);color:#fff;font-weight:800;padding:8px 14px;border-radius:10px;animation:pop .25s ease-out}
+.toast.ok{background:rgba(47,224,160,.95);color:#03241a}
+
+details{margin:0 16px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+summary{cursor:pointer;font-weight:800}
+details ul{margin:10px 0 4px 18px;line-height:1.55;color:#cfe6f5}
+.foot{font-size:11px;color:var(--mut);text-align:center;padding:0 16px 14px}
+
+@media(max-width:1150px){.main{grid-template-columns:280px minmax(0,1fr)}.side{grid-column:1 / -1;max-height:420px}}
+@media(max-width:720px){.main{grid-template-columns:minmax(0,1fr)}.board-wrap{order:-1}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div><span class="logo">MINES</span><span class="demo">simulador · créditos ficticios</span></div>
+  <div class="top-right">
+    <div class="balance">Saldo: <span id="balance">0.00</span></div>
+    <button class="pill" id="soundBtn" title="Sonido">🔊</button>
+    <button class="pill" id="resetBtn" title="Reiniciar saldo y estadísticas">↺ Reiniciar</button>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<div class="main">
+  <!-- Controles -->
+  <div class="card controls">
+    <div class="modes"><button data-mode="manual" class="on">Manual</button><button data-mode="auto">Auto</button></div>
+
+    <div>
+      <div class="lbl"><span>APUESTA</span><span id="maxWinLbl"></span></div>
+      <div class="amount">
+        <button class="step" id="amtMinus">−</button>
+        <input id="amt" type="number" inputmode="decimal" min="0.20" max="100" step="0.10" value="1.00">
+        <button class="step" id="amtPlus">+</button>
+      </div>
+      <div class="quick">
+        <button data-q="half">½</button><button data-q="double">2×</button>
+        <button data-q="1">1</button><button data-q="5">5</button><button data-q="10">10</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="lbl"><span>TABLERO</span></div>
+      <div class="sizes" id="sizes"></div>
+    </div>
+
+    <div>
+      <div class="lbl"><span>MINAS</span><span id="minesHint"></span></div>
+      <div class="mines-row">
+        <button class="step" id="minesMinus">−</button>
+        <input type="range" id="minesRange" min="1" max="24" value="3">
+        <button class="step" id="minesPlus">+</button>
+        <div class="mval" id="minesVal">3</div>
+      </div>
+    </div>
+
+    <div id="manualBox">
+      <button class="main-btn bet" id="mainBtn"><b></b><small></small></button>
+      <div style="height:8px"></div>
+      <button class="sec-btn" id="randBtn">🎲 Elegir al azar</button>
+    </div>
+
+    <div id="autoBox" hidden>
+      <div class="auto-info" id="autoInfo"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--mut);font-size:13px">
+        Rondas <input class="mini" id="autoRounds" type="number" min="0" max="1000" step="1" value="10"> (0 = ∞)
+      </div>
+      <button class="main-btn bet" id="autoBtn"><b>INICIAR AUTO</b><small></small></button>
+      <div style="height:8px"></div>
+      <button class="sec-btn" id="clearSel">Limpiar selección</button>
+    </div>
+  </div>
+
+  <!-- Tablero -->
+  <div class="card board-wrap">
+    <div class="ladder" id="ladder"></div>
+    <div class="info" id="info"></div>
+    <div class="board" id="board"></div>
+  </div>
+
+  <!-- Lateral -->
+  <div class="card side">
+    <div class="tabs">
+      <button data-tab="hist" class="on">Historial</button>
+      <button data-tab="pay">Pagos</button>
+      <button data-tab="stats">Estadísticas</button>
+    </div>
+    <div class="tabbody" id="tab-hist"></div>
+    <div class="tabbody" id="tab-pay" hidden></div>
+    <div class="tabbody" id="tab-stats" hidden></div>
+  </div>
+</div>
+
+<details>
+  <summary>📖 Cómo se juega</summary>
+  <ul>
+    <li>Elige tu apuesta (0.20 a 100), el tamaño del tablero (3×3, 5×5, 7×7 o 9×9) y cuántas minas habrá.</li>
+    <li>Pulsa <b>Apostar</b>. Las minas se colocan al azar en ese momento y no se mueven durante la ronda.</li>
+    <li>Cada diamante que destapas sube el multiplicador. Puedes <b>Cobrar</b> después de cualquier casilla.</li>
+    <li>Si destapas una mina, pierdes la apuesta y se muestra dónde estaban todas.</li>
+    <li>Más minas y más casillas destapadas pagan más, porque es menos probable llegar ahí.</li>
+    <li>Si destapas todos los diamantes, se cobra automáticamente. La ganancia máxima es x10,000 y también se cobra sola.</li>
+    <li><b>Modo Auto:</b> marca en el tablero las casillas que quieres abrir y el número de rondas. Cada ronda apuesta, abre esas casillas y cobra si todas son diamantes.</li>
+    <li>RTP 98%: multiplicador = 0.98 × C(casillas, k) / C(casillas − minas, k), donde k es el número de diamantes destapados. Consulta la pestaña «Pagos».</li>
+  </ul>
+</details>
+<div class="foot">Juego de práctica sin dinero real.</div>
+
+<script>
+'use strict';
+
+/* ================= Configuración ================= */
+const CFG = { RTP: 0.98, MAX: 10000, MIN_BET: 0.20, MAX_BET: 100, START_BALANCE: 1000, SIZES: [3, 5, 7, 9] };
+const STEPS = [0.2, 0.5, 1, 2, 3, 5, 10, 20, 50, 100];
+
+const $ = (s, r = document) => r.querySelector(s);
+const round2 = n => Math.round(n * 100) / 100;
+const floor2 = n => Math.floor(n * 100 + 1e-9) / 100;
+const fmt = n => round2(n).toFixed(2);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= Matemática ================= */
+// Multiplicador tras k diamantes: RTP / P(sobrevivir k casillas) = RTP · C(N,k) / C(N−m,k), con tope de x10,000.
+function multFor(N, m, k) {
+  if (k <= 0) return 1;
+  let r = 1;
+  for (let i = 0; i < k; i++) r *= (N - i) / (N - m - i);
+  return Math.min(CFG.MAX, floor2(CFG.RTP * r));
+}
+function chanceFor(N, m, k) {
+  let p = 1;
+  for (let i = 0; i < k; i++) p *= (N - m - i) / (N - i);
+  return p;
+}
+// Entero uniforme en [0, n) con generador criptográfico y sin sesgo de módulo.
+function randInt(n) {
+  const lim = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
+function placeMines(N, m) {
+  const idx = Array.from({ length: N }, (_, i) => i);
+  for (let i = N - 1; i > 0; i--) { const j = randInt(i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const mines = new Array(N).fill(false);
+  for (let i = 0; i < m; i++) mines[idx[i]] = true;
+  return mines;
+}
+
+/* ================= Persistencia ================= */
+const KEY = 'mines_demo_v1';
+const DEFAULT_S = {
+  balance: CFG.START_BALANCE, round: 0, sound: true,
+  cfg: { n: 5, m: 3, amount: 1 },
+  history: [],
+  stats: { rounds: 0, wins: 0, bet: 0, won: 0, best: 0 }
+};
+const fresh = () => JSON.parse(JSON.stringify(DEFAULT_S));
+let S = fresh();
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && typeof d.balance === 'number') S = Object.assign(fresh(), d);
+  } catch (e) {}
+}
+function save() {
+  // guarda también la ronda en curso para retomarla si se recarga la página
+  S.active = G.phase === 'playing'
+    ? { n: G.n, m: G.m, mines: G.mines, open: [...G.open], k: G.k, stake: G.stake, mult: G.mult }
+    : null;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+/* ================= Sonido ================= */
+let AC = null;
+function unlockAudio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+function tone(f, d, o = {}) {
+  if (!S.sound || !AC) return;
+  const t0 = AC.currentTime + (o.delay || 0), osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+  g.gain.setValueAtTime(o.vol || 0.12, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  osc.connect(g).connect(AC.destination); osc.start(t0); osc.stop(t0 + d + 0.02);
+}
+function noise(d, o = {}) {
+  if (!S.sound || !AC) return;
+  const t0 = AC.currentTime, len = Math.floor(AC.sampleRate * d);
+  const buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(o.freq || 1500, t0); f.frequency.exponentialRampToValueAtTime(o.to || 80, t0 + d);
+  const g = AC.createGain(); g.gain.value = o.vol || 0.35;
+  src.connect(f).connect(g).connect(AC.destination); src.start(t0);
+}
+const sfx = {
+  bet: () => tone(440, .07, { type: 'triangle' }),
+  gem: k => { const f = 520 * Math.pow(1.06, Math.min(k, 30)); tone(f, .14, { type: 'triangle' }); tone(f * 2, .1, { vol: .05, delay: .03 }); },
+  boom: () => { noise(.8); tone(140, .5, { type: 'sawtooth', vol: .08, to: 35 }); },
+  cash: () => { tone(784, .1, { type: 'triangle' }); tone(1046, .12, { type: 'triangle', delay: .08 }); tone(1568, .22, { type: 'triangle', delay: .16 }); }
+};
+
+/* ================= Gráficos (SVG propios) ================= */
+const GEM_SVG = `<svg viewBox="0 0 64 64"><defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8fff0"/><stop offset="1" stop-color="#3ff2c0"/></linearGradient><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27d9a6"/><stop offset="1" stop-color="#0a8f6c"/></linearGradient></defs>
+<polygon points="18,12 46,12 58,25 6,25" fill="url(#gt)"/><polygon points="6,25 58,25 32,58" fill="url(#gb)"/>
+<polyline points="18,12 24,25 32,12 40,25 46,12" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>
+<polyline points="24,25 32,58 40,25" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+<polygon points="20,15 26,15 22,22" fill="#fff" opacity=".7"/></svg>`;
+const BOMB_SVG = `<svg viewBox="0 0 64 64"><defs><radialGradient id="bg" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#6b7190"/><stop offset="1" stop-color="#151827"/></radialGradient></defs>
+<rect x="36" y="13" width="10" height="9" rx="2" transform="rotate(35 41 17)" fill="#3a3f57"/>
+<path d="M44 12 Q50 4 56 8" fill="none" stroke="#c8a46a" stroke-width="2.5" stroke-linecap="round"/>
+<g fill="#ffd23f"><polygon points="57,3 59,7 63,8 59,10 57,14 55,10 51,8 55,7"/></g>
+<circle cx="30" cy="38" r="20" fill="url(#bg)"/><ellipse cx="23" cy="30" rx="6" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 23 30)"/></svg>`;
+
+/* ================= Estado ================= */
+let G = { phase: 'idle', n: 5, m: 3, N: 25, mines: [], open: new Set(), k: 0, stake: 0, mult: 1, hit: -1 };
+let mode = 'manual';
+const auto = { sel: new Set(), running: false, stopReq: false, left: 0 };
+let amount = 1;
+let bannerTimer = null;
+
+/* ================= Lógica de ronda ================= */
+function startRound() {
+  if (G.phase === 'playing') return false;
+  if (amount > S.balance + 1e-9) { toast('Saldo insuficiente'); return false; }
+  S.balance = round2(S.balance - amount);
+  S.round++;
+  G.N = G.n * G.n;
+  G.mines = placeMines(G.N, G.m);
+  G.open = new Set(); G.k = 0; G.stake = amount; G.mult = 1; G.hit = -1;
+  G.phase = 'playing';
+  S.stats.rounds++; S.stats.bet = round2(S.stats.bet + amount);
+  hideBanner(); sfx.bet(); save(); renderAll();
+  return true;
+}
+function pick(i) {
+  if (G.phase !== 'playing' || G.open.has(i)) return;
+  G.open.add(i);
+  if (G.mines[i]) { G.hit = i; lose(); return; }
+  G.k++;
+  G.mult = multFor(G.N, G.m, G.k);
+  sfx.gem(G.k);
+  if (G.mult >= CFG.MAX || G.k === G.N - G.m) collect();
+  else { save(); renderAll(); }
+}
+function pickRandom() {
+  if (G.phase !== 'playing') return;
+  const free = [];
+  for (let i = 0; i < G.N; i++) if (!G.open.has(i)) free.push(i);
+  if (free.length) pick(free[randInt(free.length)]);
+}
+function collect() {
+  if (G.phase !== 'playing' || G.k === 0) return;
+  const win = floor2(G.stake * G.mult);
+  S.balance = round2(S.balance + win);
+  S.stats.wins++; S.stats.won = round2(S.stats.won + win); S.stats.best = Math.max(S.stats.best, G.mult);
+  record(win);
+  G.phase = 'over';
+  sfx.cash();
+  showBanner(G.mult >= CFG.MAX ? 'max' : 'win', 'x' + fmt(G.mult), '+' + fmt(win));
+  save(); renderAll();
+}
+function lose() {
+  record(0);
+  G.phase = 'over';
+  sfx.boom();
+  showBanner('lose', '¡BOOM!', '−' + fmt(G.stake));
+  save(); renderAll();
+}
+function record(payout) {
+  S.history.unshift({ r: S.round, n: G.n, m: G.m, k: G.k, mult: payout > 0 ? G.mult : 0, stake: G.stake, payout });
+  if (S.history.length > 60) S.history.length = 60;
+}
+
+/* ================= Modo auto ================= */
+async function runAuto() {
+  if (!auto.sel.size) { toast('Marca en el tablero las casillas a abrir'); return; }
+  const n = parseInt($('#autoRounds').value, 10) || 0;
+  auto.left = n > 0 ? n : Infinity;
+  auto.running = true; auto.stopReq = false;
+  renderAll();
+  while (auto.running && !auto.stopReq && auto.left > 0) {
+    if (!startRound()) break;
+    for (const c of auto.sel) {
+      await sleep(170);
+      pick(c);
+      if (G.phase !== 'playing') break;
+    }
+    if (G.phase === 'playing') collect();
+    auto.left--;
+    renderAll();
+    await sleep(1000);
+  }
+  auto.running = false; auto.stopReq = false;
+  renderAll();
+}
+
+/* ================= Interfaz ================= */
+function toast(msg, ok) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (ok ? ' ok' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 2300);
+}
+function showBanner(kind, l1, l2) {
+  hideBanner();
+  const b = document.createElement('div');
+  b.className = 'banner ' + kind; b.id = 'banner';
+  b.innerHTML = `<div class="b1">${l1}</div><div class="b2">${l2}</div>`;
+  $('#board').appendChild(b);
+  bannerTimer = setTimeout(() => { b.classList.add('fade'); setTimeout(() => b.remove(), 500); }, 1600);
+}
+function hideBanner() { clearTimeout(bannerTimer); const b = $('#banner'); if (b) b.remove(); }
+
+function setAmount(v) {
+  if (!isFinite(v)) v = CFG.MIN_BET;
+  amount = round2(Math.min(CFG.MAX_BET, Math.max(CFG.MIN_BET, v)));
+  $('#amt').value = fmt(amount);
+  S.cfg.amount = amount; save(); renderAll();
+}
+function stepAmount(d) {
+  const v = d > 0 ? STEPS.find(s => s > amount + 1e-9) : [...STEPS].reverse().find(s => s < amount - 1e-9);
+  setAmount(v ?? amount);
+}
+function setSize(n) {
+  G.n = n; G.N = n * n;
+  G.m = Math.min(G.m, G.N - 1);
+  G.phase = 'idle'; auto.sel.clear(); hideBanner();
+  S.cfg.n = n; S.cfg.m = G.m; save();
+  buildBoard(); renderAll();
+}
+function setMines(m) {
+  G.m = Math.max(1, Math.min(G.N - 1, m | 0));
+  if (G.phase === 'over') G.phase = 'idle';
+  // la selección automática no puede superar los diamantes disponibles
+  while (auto.sel.size > G.N - G.m) auto.sel.delete([...auto.sel].pop());
+  S.cfg.m = G.m; save(); renderAll();
+}
+
+function buildBoard() {
+  const board = $('#board');
+  board.innerHTML = '';
+  board.style.gridTemplateColumns = `repeat(${G.n}, minmax(0, 1fr))`;
+  board.style.gridTemplateRows = `repeat(${G.n}, minmax(0, 1fr))`;
+  board.style.setProperty('--gap', G.n >= 9 ? '5px' : G.n >= 7 ? '6px' : '9px');
+  for (let i = 0; i < G.N; i++) {
+    const t = document.createElement('button');
+    t.className = 'tile'; t.dataset.i = i; t.setAttribute('aria-label', 'Casilla ' + (i + 1));
+    t.addEventListener('click', () => onTile(i));
+    board.appendChild(t);
+  }
+}
+function onTile(i) {
+  unlockAudio();
+  if (G.phase === 'playing') { if (mode === 'manual' && !auto.running) pick(i); return; }
+  if (mode === 'auto' && !auto.running) {
+    if (G.phase === 'over') { G.phase = 'idle'; hideBanner(); }
+    if (auto.sel.has(i)) auto.sel.delete(i);
+    else if (auto.sel.size < G.N - G.m) auto.sel.add(i);
+    else toast(`Máximo ${G.N - G.m} casillas con ${G.m} minas`);
+    renderAll();
+  }
+}
+
+function renderBoard() {
+  const tiles = $('#board').querySelectorAll('.tile');
+  const showSel = mode === 'auto';
+  tiles.forEach((t, i) => {
+    let cls = 'tile', html = '';
+    if (G.phase === 'playing' || G.phase === 'over') {
+      if (G.open.has(i)) { if (G.mines[i]) { cls += ' boom'; html = BOMB_SVG; } else { cls += ' gem'; html = GEM_SVG; } }
+      else if (G.phase === 'over') { cls += ' ghost'; html = G.mines[i] ? BOMB_SVG : GEM_SVG; }
+      else if (mode === 'manual' && !auto.running) cls += ' live';
+    } else if (mode === 'auto' && !auto.running) cls += ' pickable';
+    if (showSel && auto.sel.has(i)) cls += ' sel';
+    if (t._c !== cls) { t.className = cls; t._c = cls; }
+    if (t._h !== html) { t.innerHTML = html; t._h = html; }
+  });
+}
+
+function renderLadder() {
+  const L = $('#ladder'), safe = G.N - G.m, rows = [];
+  for (let k = 1; k <= safe; k++) {
+    const m = multFor(G.N, G.m, k);
+    const cls = G.phase !== 'idle' && k <= G.k ? 'done' : (G.phase === 'playing' && k === G.k + 1 ? 'next' : '');
+    rows.push(`<div class="rung ${cls}" data-k="${k}"><i>${k} 💎</i>x${fmt(m)}</div>`);
+    if (m >= CFG.MAX) break;
+  }
+  const key = rows.join('');
+  if (L._v !== key) {
+    L.innerHTML = key; L._v = key;
+    // centra la vista en el siguiente escalón (o en el último alcanzado)
+    const el = L.querySelector('.next') || [...L.querySelectorAll('.done')].pop() || L.firstElementChild;
+    if (el) L.scrollLeft = el.offsetLeft - L.offsetLeft - L.clientWidth / 2 + el.clientWidth / 2;
+  }
+}
+
+function renderInfo() {
+  const safe = G.N - G.m;
+  let txt;
+  if (G.phase === 'playing') {
+    const left = G.N - G.k, gemsLeft = safe - G.k;
+    const next = multFor(G.N, G.m, G.k + 1);
+    txt = `Actual <b>x${fmt(G.mult)}</b> · siguiente <b>x${fmt(next)}</b> · diamante en la próxima: <b>${(gemsLeft / left * 100).toFixed(1)}%</b>`;
+  } else {
+    txt = `${G.n}×${G.n} · <b>${G.m}</b> minas · <b>${safe}</b> diamantes · primera casilla x${fmt(multFor(G.N, G.m, 1))} (${(safe / G.N * 100).toFixed(1)}%)`;
+  }
+  const el = $('#info');
+  if (el._v !== txt) { el.innerHTML = txt; el._v = txt; }
+}
+
+function renderControls() {
+  const playing = G.phase === 'playing', busy = playing || auto.running;
+  $('#balance').textContent = fmt(S.balance);
+  ['#amt', '#amtMinus', '#amtPlus', '#minesRange', '#minesMinus', '#minesPlus'].forEach(s => { $(s).disabled = busy; });
+  document.querySelectorAll('.quick button,.sizes button,.modes button').forEach(b => { b.disabled = busy; });
+  document.querySelectorAll('.sizes button').forEach(b => b.classList.toggle('on', +b.dataset.n === G.n));
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  const range = $('#minesRange');
+  range.max = G.N - 1; range.value = G.m;
+  $('#minesVal').textContent = G.m;
+  $('#minesHint').textContent = `1 – ${G.N - 1}`;
+  $('#maxWinLbl').textContent = `Gan. máx. ${fmt(Math.min(CFG.MAX, multFor(G.N, G.m, G.N - G.m)) * amount)}`;
+
+  $('#manualBox').hidden = mode !== 'manual';
+  $('#autoBox').hidden = mode !== 'auto';
+
+  const mb = $('#mainBtn');
+  let cls, l1, l2;
+  if (!playing) { cls = 'bet'; l1 = 'APOSTAR'; l2 = fmt(amount); }
+  else if (G.k === 0) { cls = 'cash'; l1 = 'COBRAR'; l2 = 'Destapa una casilla'; }
+  else { cls = 'cash'; l1 = 'COBRAR'; l2 = fmt(floor2(G.stake * G.mult)); }
+  mb.className = 'main-btn ' + cls;
+  mb.querySelector('b').textContent = l1; mb.querySelector('small').textContent = l2;
+  mb.disabled = playing && G.k === 0;
+  $('#randBtn').disabled = !playing;
+
+  const ab = $('#autoBtn');
+  ab.className = 'main-btn ' + (auto.running ? 'stop' : 'bet');
+  ab.querySelector('b').textContent = auto.running ? (auto.stopReq ? 'DETENIENDO…' : 'DETENER') : 'INICIAR AUTO';
+  ab.querySelector('small').textContent = auto.running ? `Quedan ${auto.left === Infinity ? '∞' : auto.left} rondas` : fmt(amount) + ' por ronda';
+  ab.disabled = auto.stopReq;
+  $('#clearSel').disabled = auto.running || !auto.sel.size;
+  $('#autoRounds').disabled = auto.running;
+  const k = auto.sel.size;
+  $('#autoInfo').innerHTML = k
+    ? `Casillas marcadas: <b>${k}</b><br>Si todas son diamante: <b>x${fmt(multFor(G.N, G.m, k))}</b> → <b>${fmt(floor2(amount * multFor(G.N, G.m, k)))}</b><br>Probabilidad por ronda: <b>${(chanceFor(G.N, G.m, k) * 100).toFixed(2)}%</b>`
+    : 'Toca casillas del tablero para marcar cuáles se abrirán en cada ronda.';
+}
+
+function renderHistory() {
+  const h = S.history;
+  $('#tab-hist').innerHTML = h.length
+    ? `<div class="rowb hdr"><span>Ronda</span><span>Juego</span><span>Mult.</span><span>Resultado</span></div>` +
+      h.map(r => `<div class="rowb ${r.payout > 0 ? 'won' : 'lost'}"><span>#${r.r}</span><span>${r.n}×${r.n} · ${r.m}💣 · ${r.k}💎</span><span class="w">${r.payout > 0 ? 'x' + fmt(r.mult) : '—'}</span><span class="w">${r.payout > 0 ? '+' + fmt(r.payout - r.stake) : '−' + fmt(r.stake)}</span></div>`).join('')
+    : '<div class="empty">Todavía no has jugado.</div>';
+}
+function renderPay() {
+  const safe = G.N - G.m, rows = [];
+  for (let k = 1; k <= safe; k++) {
+    const m = multFor(G.N, G.m, k), p = chanceFor(G.N, G.m, k);
+    rows.push(`<tr><td>${k}</td><td>x${fmt(m)}</td><td>${p >= 0.0001 ? (p * 100).toFixed(2) + '%' : p.toExponential(1)}</td><td>${(m * p * 100).toFixed(1)}%</td></tr>`);
+    if (m >= CFG.MAX) break;
+  }
+  $('#tab-pay').innerHTML = `<div class="note">Tablero ${G.n}×${G.n} con ${G.m} minas. «Retorno» = multiplicador × probabilidad: lo que devuelve en promedio cobrar justo en ese punto.</div>
+    <table class="ptab"><tr><th>💎</th><th>Mult.</th><th>Prob.</th><th>Retorno</th></tr>${rows.join('')}</table>`;
+}
+function renderStats() {
+  const st = S.stats, net = st.won - st.bet;
+  $('#tab-stats').innerHTML = `
+    <div class="stat"><span>Rondas jugadas</span><b>${st.rounds}</b></div>
+    <div class="stat"><span>Rondas ganadas</span><b>${st.wins} ${st.rounds ? `(${(st.wins / st.rounds * 100).toFixed(1)}%)` : ''}</b></div>
+    <div class="stat"><span>Total apostado</span><b>${fmt(st.bet)}</b></div>
+    <div class="stat"><span>Total cobrado</span><b>${fmt(st.won)}</b></div>
+    <div class="stat"><span>Resultado neto</span><b style="color:${net >= 0 ? 'var(--green)' : 'var(--red)'}">${net >= 0 ? '+' : ''}${fmt(net)}</b></div>
+    <div class="stat"><span>RTP de tu sesión</span><b>${st.bet ? (st.won / st.bet * 100).toFixed(1) + '%' : '—'}</b></div>
+    <div class="stat"><span>RTP teórico</span><b>${(CFG.RTP * 100).toFixed(0)}%</b></div>
+    <div class="stat"><span>Mejor multiplicador</span><b>x${fmt(st.best)}</b></div>
+    <div class="note">Las minas se colocan al apostar y no cambian según lo que toques. Ninguna estrategia de casillas cambia el RTP.</div>`;
+}
+let lastSideKey = '';
+function renderAll() {
+  renderControls(); renderBoard(); renderLadder(); renderInfo();
+  const key = `${S.history.length}|${S.round}|${G.phase}|${G.n}|${G.m}|${S.stats.rounds}`;
+  if (key !== lastSideKey) { lastSideKey = key; renderHistory(); renderPay(); renderStats(); }
+}
+
+/* ================= Eventos ================= */
+function initUI() {
+  $('#sizes').innerHTML = CFG.SIZES.map(n => `<button data-n="${n}">${n}×${n}</button>`).join('');
+  document.querySelectorAll('.sizes button').forEach(b => b.addEventListener('click', () => setSize(+b.dataset.n)));
+  $('#amt').addEventListener('change', e => setAmount(parseFloat(e.target.value)));
+  $('#amtMinus').addEventListener('click', () => stepAmount(-1));
+  $('#amtPlus').addEventListener('click', () => stepAmount(1));
+  document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => {
+    const q = b.dataset.q;
+    setAmount(q === 'half' ? amount / 2 : q === 'double' ? amount * 2 : +q);
+  }));
+  $('#minesRange').addEventListener('input', e => setMines(+e.target.value));
+  $('#minesMinus').addEventListener('click', () => setMines(G.m - 1));
+  $('#minesPlus').addEventListener('click', () => setMines(G.m + 1));
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    if (G.phase === 'over') { G.phase = 'idle'; hideBanner(); }
+    renderAll();
+  }));
+  $('#mainBtn').addEventListener('click', () => {
+    unlockAudio();
+    if (G.phase === 'playing') collect(); else startRound();
+  });
+  $('#randBtn').addEventListener('click', () => { unlockAudio(); pickRandom(); });
+  $('#autoBtn').addEventListener('click', () => {
+    unlockAudio();
+    if (auto.running) { auto.stopReq = true; renderAll(); } else runAuto();
+  });
+  $('#clearSel').addEventListener('click', () => { auto.sel.clear(); renderAll(); });
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['hist', 'pay', 'stats'].forEach(t => { $('#tab-' + t).hidden = t !== b.dataset.tab; });
+  }));
+  const soundBtn = $('#soundBtn');
+  const rs = () => { soundBtn.textContent = S.sound ? '🔊' : '🔇'; };
+  soundBtn.addEventListener('click', () => { unlockAudio(); S.sound = !S.sound; rs(); save(); });
+  rs();
+  // Reinicio en dos clics (confirm() puede estar bloqueado dentro de un iframe)
+  const resetBtn = $('#resetBtn');
+  let armed = 0;
+  resetBtn.addEventListener('click', () => {
+    if (G.phase === 'playing' || auto.running) { toast('Termina la ronda antes de reiniciar'); return; }
+    if (Date.now() - armed < 3000) {
+      const keep = { sound: S.sound, cfg: S.cfg };
+      S = Object.assign(fresh(), keep);
+      armed = 0; resetBtn.textContent = '↺ Reiniciar';
+      G.phase = 'idle'; hideBanner(); save(); lastSideKey = ''; renderAll();
+      toast(`Saldo reiniciado a ${fmt(CFG.START_BALANCE)}`, true);
+    } else {
+      armed = Date.now(); resetBtn.textContent = '¿Seguro? Clic otra vez';
+      setTimeout(() => { if (Date.now() - armed >= 3000) resetBtn.textContent = '↺ Reiniciar'; }, 3100);
+    }
+  });
+}
+
+/* ================= Arranque ================= */
+load();
+G.n = CFG.SIZES.includes(S.cfg.n) ? S.cfg.n : 5;
+G.N = G.n * G.n;
+G.m = Math.max(1, Math.min(G.N - 1, S.cfg.m | 0 || 3));
+amount = round2(Math.min(CFG.MAX_BET, Math.max(CFG.MIN_BET, S.cfg.amount || 1)));
+$('#amt').value = fmt(amount);
+const A = S.active;
+if (A && CFG.SIZES.includes(A.n) && Array.isArray(A.mines) && A.mines.length === A.n * A.n) {
+  Object.assign(G, { phase: 'playing', n: A.n, N: A.n * A.n, m: A.m, mines: A.mines, open: new Set(A.open), k: A.k, stake: A.stake, mult: A.mult, hit: -1 });
+}
+initUI();
+buildBoard();
+renderAll();
+</script>
+</body>
+</html>

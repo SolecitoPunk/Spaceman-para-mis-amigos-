@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spaceman · Simulador con créditos demo</title>
+<style>
+:root{
+  --bg:#0b0820;--panel:#17123a;--panel2:#231b52;--line:#30286a;--field:#0e0a26;
+  --txt:#ece9ff;--mut:#9a93c9;--green:#2fe08a;--red:#ff4d6d;--yellow:#ffd23f;
+  --blue:#4dabff;--purple:#a66bff;--pink:#ff5fd2;
+  --stage-h:clamp(300px,52vh,460px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+button{font:inherit;cursor:pointer;border:none;color:inherit;background:none}
+input{font:inherit}
+input:disabled,button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Barra superior */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:#120d2e;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:900;letter-spacing:3px;font-size:22px;background:linear-gradient(90deg,#ffd23f,#ff5fd2,#7b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.demo{font-size:11px;color:var(--mut);margin-left:8px;letter-spacing:0}
+.top-right{display:flex;gap:8px;align-items:center}
+.balance{background:var(--panel2);padding:6px 14px;border-radius:20px;font-weight:800}
+.balance span{color:var(--green)}
+.pill{background:var(--panel2);padding:6px 12px;border-radius:20px;font-weight:700;font-size:13px}
+
+/* Historial de multiplicadores */
+.history{display:flex;gap:6px;padding:8px 16px;overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);min-height:38px}
+.chip{padding:3px 9px;border-radius:12px;font-weight:800;font-size:12px;flex:0 0 auto}
+.c-low{background:rgba(77,171,255,.15);color:var(--blue)}
+.c-mid{background:rgba(166,107,255,.18);color:var(--purple)}
+.c-high{background:rgba(255,95,210,.18);color:var(--pink)}
+.c-max{background:rgba(255,210,63,.22);color:var(--yellow)}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;padding:12px 16px}
+
+/* Escenario */
+.stage{position:relative;height:var(--stage-h);border-radius:14px;overflow:hidden;background:#000}
+canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:28px;pointer-events:none;text-align:center}
+.big{font-size:clamp(44px,9vw,80px);font-weight:900;line-height:1;text-shadow:0 0 28px rgba(255,255,255,.35);font-variant-numeric:tabular-nums}
+.big.small{font-size:clamp(22px,4vw,32px);letter-spacing:2px}
+.big.crashed{color:var(--red);text-shadow:0 0 28px rgba(255,77,109,.6)}
+.big.maxed{color:var(--yellow)}
+.sub{font-size:17px;font-weight:800;margin-top:8px;color:#d9d4ff;text-shadow:0 2px 8px #000}
+.sub.crashed{color:var(--red)}
+.bar{width:260px;height:8px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd23f,#ff5fd2)}
+.round-tag{position:absolute;left:12px;top:10px;font-size:12px;color:var(--mut);font-weight:700}
+.toasts{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+.toast{background:rgba(47,224,138,.95);color:#04210f;font-weight:800;padding:8px 12px;border-radius:10px;animation:pop .25s ease-out}
+.toast.err{background:rgba(255,77,109,.95);color:#fff}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* Paneles de apuesta */
+.bets{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.bet-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.ptitle{font-size:12px;color:var(--mut);font-weight:800;letter-spacing:1px;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.amount{display:flex;align-items:center;background:var(--field);border-radius:10px;border:1px solid var(--line);padding:3px}
+.amount input{width:76px;background:transparent;border:none;color:#fff;text-align:center;font-weight:800;font-size:18px;outline:none}
+.step{width:32px;height:32px;background:var(--panel2);border-radius:8px;font-size:18px;font-weight:800}
+.quick{display:flex;gap:6px}
+.quick button{background:var(--panel2);padding:7px 11px;border-radius:8px;font-weight:800}
+.opts{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.opt{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px}
+.opt label{display:flex;align-items:center;gap:6px;cursor:pointer;min-width:118px;color:var(--txt)}
+.opt input[type=checkbox]{accent-color:var(--pink);width:16px;height:16px}
+.mini{width:84px;background:var(--field);border:1px solid var(--line);border-radius:6px;color:#fff;padding:4px 6px;text-align:right}
+.actions{display:flex;gap:8px}
+.main-btn,.half-btn{border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;transition:filter .1s}
+.main-btn *,.half-btn *{pointer-events:none}
+.main-btn{flex:1;font-weight:900;font-size:19px}
+.main-btn small,.half-btn small{font-size:13px;font-weight:700;opacity:.9}
+.main-btn.bet{background:linear-gradient(180deg,#36e08f,#1aa865);color:#04210f}
+.main-btn.cancel{background:linear-gradient(180deg,#ff6b81,#d63b55);color:#fff}
+.main-btn.cash{background:linear-gradient(180deg,#ffd23f,#ff9f1c);color:#2a1a00}
+.half-btn{width:112px;background:linear-gradient(180deg,#a66bff,#7240d6);font-weight:900;font-size:13px}
+.main-btn:hover,.half-btn:hover:not(:disabled){filter:brightness(1.08)}
+.pstatus{min-height:18px;margin-top:8px;font-size:12px;color:var(--mut)}
+.pstatus .w{color:var(--green);font-weight:700}
+.pstatus .l{color:var(--red);font-weight:700}
+
+/* Panel lateral */
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;height:0;min-height:100%;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:10px 4px;color:var(--mut);font-weight:800;font-size:13px}
+.tabs button.on{color:#fff;box-shadow:inset 0 -2px 0 var(--pink)}
+.tabbody{flex:1;overflow:auto;padding:8px 10px;min-height:0}
+.live-head{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;padding:4px 2px 8px}
+.rowb{display:grid;grid-template-columns:1fr 54px 58px 64px;gap:4px;padding:5px 6px;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.rowb span:not(:first-child){text-align:right}
+.rowb.hdr{color:var(--mut);font-weight:800}
+.rowb.won{background:rgba(47,224,138,.12)}
+.rowb.won .w{color:var(--green);font-weight:800}
+.rowb.lost{opacity:.45}
+.rowb.me{background:rgba(255,95,210,.14)}
+.stat{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line)}
+.stat b{font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mut);margin:10px 2px 6px;line-height:1.4}
+textarea{width:100%;height:84px;background:var(--field);color:#cfc9ff;border:1px solid var(--line);border-radius:8px;padding:6px;font:11px ui-monospace,monospace;resize:vertical}
+.empty{color:var(--mut);text-align:center;padding:20px 0}
+
+/* Reglas */
+details{margin:0 16px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+summary{cursor:pointer;font-weight:800}
+details ul{margin:10px 0 4px 18px;line-height:1.55;color:#d4cff7}
+.foot{font-size:11px;color:var(--mut);text-align:center;padding:0 16px 14px}
+
+@media(max-width:900px){
+  .main{grid-template-columns:minmax(0,1fr)}
+  .side{height:420px;min-height:0}
+}
+@media(max-width:700px){.bets{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div><span class="logo">SPACEMAN</span><span class="demo">simulador · créditos ficticios</span></div>
+  <div class="top-right">
+    <div class="balance">Saldo: <span id="balance">0.00</span></div>
+    <button class="pill" id="soundBtn" title="Sonido">🔊</button>
+    <button class="pill" id="resetBtn" title="Reiniciar saldo y estadísticas">↺ Reiniciar</button>
+  </div>
+</div>
+
+<div class="history" id="history"></div>
+
+<div class="main">
+  <div>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="round-tag" id="roundTag"></div>
+      <div class="overlay">
+        <div class="big" id="big">x1.00</div>
+        <div class="sub" id="sub"></div>
+        <div class="bar" id="bar"><i id="barFill"></i></div>
+      </div>
+      <div class="toasts" id="toasts"></div>
+    </div>
+    <div class="bets" id="bets"></div>
+  </div>
+
+  <div class="side">
+    <div class="tabs">
+      <button data-tab="live" class="on">En vivo</button>
+      <button data-tab="mine">Mis apuestas</button>
+      <button data-tab="stats">Estadísticas</button>
+    </div>
+    <div class="tabbody" id="tab-live"></div>
+    <div class="tabbody" id="tab-mine" hidden></div>
+    <div class="tabbody" id="tab-stats" hidden></div>
+  </div>
+</div>
+
+<details>
+  <summary>📖 Cómo se juega</summary>
+  <ul>
+    <li>Antes de cada ronda hay unos segundos para apostar. Puedes tener <b>dos apuestas</b> a la vez (A y B), de 0.10 a 100 créditos cada una.</li>
+    <li>Al despegar, el multiplicador sube desde <b>x1.00</b>. El astronauta puede irse en cualquier momento, incluso en x1.00.</li>
+    <li><b>Retirar</b> cobra la apuesta multiplicada por el valor actual. Si el astronauta se va antes, pierdes lo que siga en juego.</li>
+    <li><b>Retirar 50%</b> cobra la mitad de la apuesta al multiplicador actual y deja la otra mitad volando.</li>
+    <li><b>Auto retiro</b> y <b>Auto 50%</b> cobran solos al llegar al multiplicador elegido (1.01 a 4999.99).</li>
+    <li><b>Auto apuesta</b> repite la misma apuesta durante el número de rondas indicado (0 = sin límite).</li>
+    <li>Si apuestas durante el vuelo, la apuesta queda en espera para la siguiente ronda.</li>
+    <li>Ganancia máxima x5000: al llegar ahí, todas las apuestas activas se cobran automáticamente.</li>
+    <li>RTP 96.5%: la probabilidad de que la ronda llegue a un multiplicador <i>m</i> es 0.965 / <i>m</i>. Por ejemplo, x2 ocurre el 48.25% de las veces y x10 el 9.65%. Cada ronda es independiente: el historial no predice la siguiente.</li>
+  </ul>
+</details>
+<div class="foot">Juego de práctica sin dinero real. Los demás jugadores de la lista son simulados.</div>
+
+<script>
+'use strict';
+
+/* ================= Configuración ================= */
+const CFG = {
+  RTP: 0.965,          // retorno teórico al jugador
+  MAX: 5000,           // multiplicador máximo
+  MIN_BET: 0.10,
+  MAX_BET: 100,
+  START_BALANCE: 1000,
+  BET_MS: 7000,        // ventana de apuestas
+  CRASH_MS: 3500,      // pausa tras el choque
+  K: 0.075,            // velocidad: multiplicador = e^(K·segundos) → x2 ≈ 9.2 s, x10 ≈ 31 s
+  HISTORY: 40
+};
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 20, 50, 100];
+
+const $ = (s, r = document) => r.querySelector(s);
+const round2 = n => Math.round(n * 100) / 100;
+const floor2 = n => Math.floor(n * 100 + 1e-9) / 100;
+const fmt = n => round2(n).toFixed(2);
+function setText(el, v) { if (el._v !== v) { el.textContent = v; el._v = v; } }
+
+/* ================= Azar ================= */
+// Número uniforme en [0,1) con 53 bits de un generador criptográfico.
+function rand() {
+  const a = new Uint32Array(2);
+  crypto.getRandomValues(a);
+  return (a[0] * 2097152 + (a[1] >>> 11)) / 9007199254740992;
+}
+// Punto de choque: P(choque ≥ m) = RTP / m. Con RTP 0.965, ~4.5% de rondas termina en x1.00
+// (todo lo que no alcanza x1.01).
+function genCrash() {
+  const x = CFG.RTP / (1 - rand());
+  if (x < 1) return 1;
+  return Math.min(CFG.MAX, floor2(x));
+}
+
+/* ================= Persistencia ================= */
+const KEY = 'spaceman_demo_v1';
+let S = {
+  balance: CFG.START_BALANCE, round: 0, sound: true,
+  history: [], myBets: [],
+  stats: { bet: 0, won: 0, rounds: 0 },
+  seen: { n: 0, lt2: 0, s1: 0, s3: 0, ge10: 0, best: 0, seq: '' }
+};
+function freshState() { return JSON.parse(JSON.stringify(DEFAULT_S)); }
+const DEFAULT_S = JSON.parse(JSON.stringify(S));
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && typeof d.balance === 'number') S = Object.assign(freshState(), d);
+  } catch (e) { /* localStorage no disponible (p. ej. iframe aislado) */ }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ================= Sonido ================= */
+let AC = null;
+function unlockAudio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+function tone(f, d, o = {}) {
+  if (!S.sound || !AC) return;
+  const t0 = AC.currentTime + (o.delay || 0);
+  const osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+  g.gain.setValueAtTime(o.vol || 0.12, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  osc.connect(g).connect(AC.destination);
+  osc.start(t0); osc.stop(t0 + d + 0.02);
+}
+function noise(d, o = {}) {
+  if (!S.sound || !AC) return;
+  const t0 = AC.currentTime, len = Math.floor(AC.sampleRate * d);
+  const buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(o.freq || 800, t0);
+  f.frequency.exponentialRampToValueAtTime(o.to || 200, t0 + d);
+  const g = AC.createGain(); g.gain.value = o.vol || 0.2;
+  src.connect(f).connect(g).connect(AC.destination);
+  src.start(t0);
+}
+const sfx = {
+  bet: () => tone(520, .08, { type: 'triangle' }),
+  cash: () => { tone(880, .12, { type: 'triangle' }); tone(1320, .2, { type: 'triangle', delay: .08 }); },
+  launch: () => noise(1.3, { vol: .14, freq: 300, to: 1600 }),
+  crash: () => { noise(.9, { vol: .35, freq: 1400, to: 80 }); tone(160, .6, { type: 'sawtooth', vol: .07, to: 40 }); }
+};
+
+/* ================= Estado del juego ================= */
+let phase = 'betting';       // betting → flying → crashed → betting ...
+let phaseStart = 0;
+let crashPoint = 1;
+let mult = 1;
+let bots = [];
+let dirty = { bots: true, mine: true, stats: true, history: true };
+
+const panels = [0, 1].map(i => ({
+  i, amount: 1,
+  ac: { on: false, at: 2 },     // auto retiro
+  ah: { on: false, at: 1.5 },   // auto 50%
+  ab: { on: false, left: 0 },   // auto apuesta
+  bet: null, last: null, ui: null
+}));
+
+/* ---------- Jugadores simulados ---------- */
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+function botName() {
+  const L = () => LETTERS[Math.floor(rand() * 26)];
+  return L().toUpperCase() + L() + '***' + (10 + Math.floor(rand() * 90));
+}
+function genBots() {
+  const stakes = [0.2, 0.5, 1, 1, 1, 2, 2, 3, 5, 5, 10, 10, 20, 25, 50, 100];
+  const n = 25 + Math.floor(rand() * 70), arr = [];
+  for (let i = 0; i < n; i++) {
+    const r = rand();
+    let target;
+    if (r < 0.08) target = 1.01 + rand() * 0.2;
+    else if (r < 0.9) target = 1.1 + (-Math.log(1 - rand())) * 1.4;
+    else target = 5 + rand() * 45;
+    arr.push({ name: botName(), stake: stakes[Math.floor(rand() * stakes.length)], target: Math.min(4999.99, floor2(target)), won: 0 });
+  }
+  return arr.sort((a, b) => b.stake - a.stake);
+}
+function processBots(m) {
+  for (const b of bots) if (!b.won && b.target <= m) { b.won = b.target; dirty.bots = true; }
+}
+
+/* ---------- Apuestas del jugador ---------- */
+function placeBet(p, auto) {
+  const amt = p.amount;
+  if (amt > S.balance + 1e-9) {
+    toast('Saldo insuficiente', true);
+    if (auto) { p.ab.on = false; p.ui.abOn.checked = false; }
+    return false;
+  }
+  S.balance = round2(S.balance - amt);
+  p.bet = {
+    stake: amt, remaining: amt, payout: 0, halfDone: false, cashes: [],
+    status: phase === 'betting' ? 'placed' : 'queued',
+    round: phase === 'betting' ? S.round : S.round + 1,
+    ac: null, ah: null
+  };
+  sfx.bet(); save();
+  return true;
+}
+function cancelBet(p) {
+  S.balance = round2(S.balance + p.bet.stake);
+  p.bet = null;
+  if (p.ab.on) { p.ab.on = false; p.ui.abOn.checked = false; }
+  save();
+}
+function autoPlace(p) {
+  if (!p.ab.on || p.bet || p.ab.left <= 0) return;
+  if (placeBet(p, true)) {
+    p.ab.left--;
+    if (p.ab.left <= 0) { p.ab.on = false; p.ui.abOn.checked = false; }
+  }
+}
+function cashOut(p, m, half) {
+  const b = p.bet;
+  if (!b || b.status !== 'active' || phase !== 'flying') return;
+  if (half) {
+    if (b.halfDone) return;
+    const part = b.remaining / 2, win = floor2(part * m);
+    b.payout += win; b.remaining -= part; b.halfDone = true;
+    b.cashes.push({ m, half: true });
+    S.balance = round2(S.balance + win);
+    toast(`50% retirado en x${fmt(m)} · +${fmt(win)}`);
+  } else {
+    const win = floor2(b.remaining * m);
+    b.payout += win; b.remaining = 0;
+    b.cashes.push({ m, half: false });
+    S.balance = round2(S.balance + win);
+    b.status = 'cashed';
+    toast(`¡Retiraste en x${fmt(m)}! · +${fmt(win)}`);
+    settle(p);
+  }
+  sfx.cash(); save();
+}
+function settle(p) {
+  const b = p.bet;
+  const rec = { r: b.round, stake: b.stake, payout: round2(b.payout), cashes: b.cashes.map(c => (c.half ? '½' : '') + 'x' + fmt(c.m)) };
+  S.myBets.unshift(rec);
+  if (S.myBets.length > 60) S.myBets.length = 60;
+  S.stats.won = round2(S.stats.won + rec.payout);
+  p.last = rec; p.bet = null;
+  dirty.mine = dirty.stats = true;
+}
+function processAuto(m) {
+  for (const p of panels) {
+    const b = p.bet;
+    if (!b || b.status !== 'active') continue;
+    const halfFirst = b.ah != null && !b.halfDone && b.ah <= m && (b.ac == null || b.ah < b.ac);
+    if (halfFirst) cashOut(p, b.ah, true);
+    if (b.ac != null && b.ac <= m) cashOut(p, b.ac, false);
+  }
+}
+
+/* ---------- Ciclo de rondas ---------- */
+function startBetting(now) {
+  phase = 'betting'; phaseStart = now;
+  S.round++;
+  crashPoint = genCrash();          // se decide antes del despegue; nada de lo que hagas lo cambia
+  mult = 1;
+  bots = genBots(); dirty.bots = true;
+  parts = [];
+  for (const p of panels) {
+    if (p.bet && p.bet.status === 'queued') { p.bet.status = 'placed'; p.bet.round = S.round; }
+    else if (!p.bet) autoPlace(p);
+  }
+  save();
+}
+function startFlight(now) {
+  phase = 'flying'; phaseStart = now;
+  for (const p of panels) {
+    const b = p.bet;
+    if (b && b.status === 'placed') {
+      b.status = 'active';
+      b.ac = p.ac.on ? p.ac.at : null;
+      b.ah = p.ah.on ? p.ah.at : null;
+      S.stats.bet = round2(S.stats.bet + b.stake);
+      S.stats.rounds++;
+    }
+  }
+  dirty.stats = true;
+  sfx.launch();
+}
+function endRound(now) {
+  const maxed = crashPoint >= CFG.MAX;
+  if (maxed) {
+    for (const p of panels) if (p.bet && p.bet.status === 'active') cashOut(p, CFG.MAX, false);
+    for (const b of bots) if (!b.won) b.won = CFG.MAX;
+  }
+  phase = 'crashed'; phaseStart = now; mult = crashPoint;
+  for (const p of panels) if (p.bet && p.bet.status === 'active') { p.bet.status = 'lost'; settle(p); }
+  recordRound(crashPoint);
+  dirty.bots = true;
+  boom(maxed);
+  if (!maxed) sfx.crash();
+  save();
+}
+function recordRound(x) {
+  S.history.unshift(x);
+  if (S.history.length > CFG.HISTORY) S.history.length = CFG.HISTORY;
+  const s = S.seen;
+  s.n++;
+  if (x < 2) s.lt2++; else if (x < 4.5) s.s1++; else s.s3++;
+  if (x >= 10) s.ge10++;
+  s.best = Math.max(s.best, x);
+  // Estados del laboratorio de Markov: 1 = [2, 4.5), 2 = < 2, 3 = ≥ 4.5
+  s.seq = (s.seq + (x >= 4.5 ? '3' : x >= 2 ? '1' : '2')).slice(-1000);
+  dirty.history = dirty.stats = true;
+}
+function step(now) {
+  if (phase === 'betting') {
+    if (now - phaseStart >= CFG.BET_MS) startFlight(now);
+  } else if (phase === 'flying') {
+    const raw = Math.exp(CFG.K * (now - phaseStart) / 1000);
+    if (raw >= crashPoint) {
+      mult = crashPoint;
+      processAuto(crashPoint); processBots(crashPoint);
+      endRound(now);
+    } else {
+      mult = Math.max(1, floor2(raw));
+      processAuto(mult); processBots(mult);
+    }
+  } else if (now - phaseStart >= CFG.CRASH_MS) {
+    startBetting(now);
+  }
+}
+
+/* ================= Escena (canvas) ================= */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(resize).observe($('#stage'));
+
+const stars = Array.from({ length: 180 }, () => ({ x: Math.random(), y: Math.random(), z: 1 + Math.floor(Math.random() * 3), tw: Math.random() * 6.28 }));
+let parts = [];
+let alt = 0;
+const astro = { x: 0, y: 0, rot: 0, vx: 0, vy: 0, vr: 0, gone: false, gold: false };
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+function boom(maxed) {
+  astro.gold = maxed;
+  astro.vx = maxed ? 0 : (Math.random() < .5 ? -1 : 1) * W * (0.3 + Math.random() * 0.3);
+  astro.vy = -H * (maxed ? 0.8 : 1.1);
+  astro.vr = maxed ? 0 : (Math.random() < .5 ? -1 : 1) * (5 + Math.random() * 4);
+  const colors = maxed ? ['#ffd23f', '#fff6c2', '#ffb703'] : ['#ffd23f', '#ff7a3d', '#ff4d6d', '#ffffff'];
+  for (let i = 0; i < (maxed ? 120 : 70); i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 240;
+    parts.push({ x: astro.x, y: astro.y + 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.9, max: 1.5, r: 2 + Math.random() * 3, c: colors[i % colors.length] });
+  }
+}
+
+function drawAstronaut(x, y, s, rot, flame, gold) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  // llamas del jetpack
+  if (flame) {
+    for (const nx of [-11, 11]) {
+      const f = 22 + Math.random() * 16;
+      const g = ctx.createLinearGradient(0, 36, 0, 36 + f);
+      g.addColorStop(0, '#fff6c2'); g.addColorStop(0.35, '#ffd23f'); g.addColorStop(0.7, '#ff7a3d'); g.addColorStop(1, 'rgba(255,77,109,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(nx - 6, 34); ctx.quadraticCurveTo(nx, 36 + f * 1.3, nx + 6, 34); ctx.closePath(); ctx.fill();
+    }
+  }
+  // jetpack
+  ctx.fillStyle = '#7d84b8'; rr(-24, -12, 48, 48, 9); ctx.fill();
+  ctx.fillStyle = '#5a6096'; rr(-17, 30, 12, 8, 3); ctx.fill(); rr(5, 30, 12, 8, 3); ctx.fill();
+  // piernas y botas
+  const suit = gold ? '#ffe9a6' : '#f6f6ff';
+  ctx.fillStyle = suit; rr(-16, 26, 13, 26, 6); ctx.fill(); rr(3, 26, 13, 26, 6); ctx.fill();
+  ctx.fillStyle = '#ff5fd2'; rr(-18, 47, 16, 10, 4); ctx.fill(); rr(2, 47, 16, 10, 4); ctx.fill();
+  // cuerpo
+  ctx.fillStyle = suit; rr(-20, -8, 40, 40, 14); ctx.fill();
+  ctx.fillStyle = '#dfe1ff'; rr(-10, 4, 20, 13, 4); ctx.fill();
+  ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(-5, 10.5, 2.2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2fe08a'; ctx.beginPath(); ctx.arc(0, 10.5, 2.2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4dabff'; ctx.beginPath(); ctx.arc(5, 10.5, 2.2, 0, 7); ctx.fill();
+  // brazos
+  ctx.fillStyle = suit;
+  ctx.save(); ctx.translate(-20, 0); ctx.rotate(0.35); rr(-11, -2, 11, 28, 6); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(20, 0); ctx.rotate(-0.35); rr(0, -2, 11, 28, 6); ctx.fill(); ctx.restore();
+  // casco
+  ctx.fillStyle = suit; ctx.beginPath(); ctx.arc(0, -27, 23, 0, 7); ctx.fill();
+  const v = ctx.createLinearGradient(-14, -38, 14, -16);
+  v.addColorStop(0, '#7ff3ff'); v.addColorStop(1, '#6a3dff');
+  ctx.fillStyle = v; ctx.beginPath(); ctx.ellipse(0, -26, 16, 12.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(-7, -31, 5, 2.6, -0.5, 0, 7); ctx.fill();
+  // antena
+  ctx.strokeStyle = '#c9ccf2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(12, -45); ctx.lineTo(17, -56); ctx.stroke();
+  ctx.fillStyle = '#ff5fd2'; ctx.beginPath(); ctx.arc(17, -57, 3.5, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawPlanet(cx, cy, R) {
+  const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.4, R * 0.1, cx, cy, R);
+  g.addColorStop(0, '#6f5bd6'); g.addColorStop(0.6, '#3b2a8f'); g.addColorStop(1, '#1d1450');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(20,10,60,.35)';
+  for (const [ang, d, r] of [[-1.9, .93, .05], [-1.35, .9, .08], [-1.2, .97, .03], [-0.95, .91, .045], [-2.2, .95, .06]]) {
+    ctx.beginPath(); ctx.ellipse(cx + Math.cos(ang) * R * d, cy + Math.sin(ang) * R * d, R * r, R * r * 0.45, 0, 0, 7); ctx.fill();
+  }
+  // plataforma de despegue
+  ctx.fillStyle = '#2a2266'; rr(cx - 46, cy - R - 6, 92, 10, 4); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; for (let i = -36; i <= 36; i += 18) { ctx.beginPath(); ctx.arc(cx + i, cy - R - 1, 2, 0, 7); ctx.fill(); }
+}
+
+function draw(now, dt) {
+  if (W < 2 || H < 2) return;
+  const t = (now - phaseStart) / 1000;
+  if (phase === 'flying') alt = Math.log(mult);
+  else if (phase === 'betting') alt += (0 - alt) * Math.min(1, dt * 4);
+
+  // cielo: se oscurece y cambia de tono con la altitud
+  const a = Math.min(alt, 8) / 8;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `hsl(${255 + a * 25},${70 - a * 30}%,${10 - a * 6}%)`);
+  g.addColorStop(1, `hsl(${268 + a * 35},${65 - a * 25}%,${24 - a * 17}%)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // nebulosas
+  for (const [nx, ny, nr, col, par] of [[.2, .3, .35, '255,95,210', 40], [.8, .6, .4, '77,171,255', 70]]) {
+    const y = ((ny * H + alt * par) % (H * 1.6)) - H * 0.3;
+    const rg = ctx.createRadialGradient(nx * W, y, 0, nx * W, y, nr * W);
+    rg.addColorStop(0, `rgba(${col},.13)`); rg.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+
+  // estrellas con paralaje (se estiran a alta velocidad)
+  const speed = phase === 'flying' ? 0.03 + 0.09 * Math.log(1 + mult) : phase === 'crashed' ? 0.02 : 0.006;
+  for (const s of stars) {
+    s.y += speed * s.z * dt; s.tw += dt * 3;
+    if (s.y > 1) { s.y -= 1; s.x = Math.random(); }
+    const x = s.x * W, y = s.y * H, al = 0.35 + 0.65 * Math.abs(Math.sin(s.tw));
+    if (speed > 0.12) {
+      ctx.strokeStyle = `rgba(255,255,255,${al * 0.8})`; ctx.lineWidth = s.z * 0.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - speed * s.z * H * 0.12); ctx.stroke();
+    } else {
+      ctx.fillStyle = `rgba(255,255,255,${al})`; ctx.fillRect(x, y, s.z * 0.8, s.z * 0.8);
+    }
+  }
+
+  // planeta anillado y luna lejanos
+  const py = ((H * 0.22 + alt * 60) % (H + 220)) - 110;
+  ctx.fillStyle = '#ff9fdc'; ctx.beginPath(); ctx.arc(W * 0.83, py, 26, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,63,.7)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(W * 0.83, py, 44, 10, -0.35, 0, 7); ctx.stroke();
+  const my = ((H * 0.55 + alt * 110) % (H + 160)) - 80;
+  ctx.fillStyle = '#c9c4ea'; ctx.beginPath(); ctx.arc(W * 0.13, my, 14, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(120,110,170,.6)'; ctx.beginPath(); ctx.arc(W * 0.13 - 4, my - 3, 4, 0, 7); ctx.fill();
+
+  // planeta de despegue (se aleja al subir)
+  const R = Math.max(W * 0.6, 320), groundTop = H - 80;
+  const cy = groundTop + R + alt * H * 1.4;
+  if (cy - R < H + 10) drawPlanet(W / 2, cy, R);
+
+  // astronauta
+  const sc = Math.max(0.7, Math.min(1.2, H / 420));
+  const standY = groundTop - 6 - 57 * sc;
+  if (phase === 'betting') {
+    astro.x = W / 2; astro.y = standY + (cy - groundTop - R) + Math.sin(now / 400) * 1.5; astro.rot = 0;
+    drawAstronaut(astro.x, astro.y, sc, 0, false, false);
+  } else if (phase === 'flying') {
+    const p = Math.min(1, t / 2.5), e = 1 - Math.pow(1 - p, 3);
+    astro.x = W / 2 + Math.sin(t * 0.9) * W * 0.06 * e;
+    astro.y = standY + (H * 0.56 - standY) * e + Math.sin(t * 2.1) * 5 * e;
+    astro.rot = Math.sin(t * 0.9) * 0.12 * e;
+    if (Math.random() < 0.9) parts.push({ x: astro.x + (Math.random() - .5) * 20 * sc, y: astro.y + 50 * sc, vx: (Math.random() - .5) * 30, vy: 80 + Math.random() * 60, life: 0.5, max: 0.5, r: 2.5 * sc, c: 'rgba(255,190,120,.8)' });
+    drawAstronaut(astro.x, astro.y, sc, astro.rot, true, false);
+  } else {
+    astro.vy -= H * 0.6 * dt;
+    astro.x += astro.vx * dt; astro.y += astro.vy * dt; astro.rot += astro.vr * dt;
+    if (astro.y > -120) drawAstronaut(astro.x, astro.y, sc, astro.rot, true, astro.gold);
+  }
+
+  // partículas
+  for (const q of parts) {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.98; q.vy *= 0.98; q.life -= dt;
+    if (q.life > 0) {
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  parts = parts.filter(q => q.life > 0);
+
+  // destello rojo al chocar
+  if (phase === 'crashed' && t < 0.35 && !astro.gold) {
+    ctx.fillStyle = `rgba(255,60,90,${0.35 * (1 - t / 0.35)})`; ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ================= Interfaz ================= */
+function toast(msg, err) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (err ? ' err' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 2300);
+}
+function chipClass(x) { return x >= CFG.MAX ? 'c-max' : x >= 10 ? 'c-high' : x >= 2 ? 'c-mid' : 'c-low'; }
+
+function panelHTML(i) {
+  return `
+  <div class="bet-panel" id="p${i}">
+    <div class="ptitle">APUESTA ${i === 0 ? 'A' : 'B'}</div>
+    <div class="row">
+      <div class="amount">
+        <button class="step" data-d="-1">−</button>
+        <input class="amt" type="number" inputmode="decimal" min="0.10" max="100" step="0.10" value="1.00">
+        <button class="step" data-d="1">+</button>
+      </div>
+      <div class="quick">${[1, 2, 5, 10].map(v => `<button class="q" data-v="${v}">${v}</button>`).join('')}</div>
+    </div>
+    <div class="opts">
+      <div class="opt"><label><input type="checkbox" class="ac-on">Auto retiro</label><input class="ac-at mini" type="number" min="1.01" max="4999.99" step="0.01" value="2.00">x</div>
+      <div class="opt"><label><input type="checkbox" class="ah-on">Auto 50%</label><input class="ah-at mini" type="number" min="1.01" max="4999.99" step="0.01" value="1.50">x</div>
+      <div class="opt"><label><input type="checkbox" class="ab-on">Auto apuesta</label><input class="ab-n mini" type="number" min="0" max="1000" step="1" value="10">rondas (0 = ∞)</div>
+    </div>
+    <div class="actions">
+      <button class="main-btn bet"><b></b><small></small></button>
+      <button class="half-btn" disabled><b>RETIRAR 50%</b><small></small></button>
+    </div>
+    <div class="pstatus"></div>
+  </div>`;
+}
+function clampMult(v) { v = parseFloat(v); if (!isFinite(v)) v = 2; return round2(Math.min(4999.99, Math.max(1.01, v))); }
+function setAmount(p, v) {
+  if (!isFinite(v)) v = CFG.MIN_BET;
+  p.amount = round2(Math.min(CFG.MAX_BET, Math.max(CFG.MIN_BET, v)));
+  p.ui.amt.value = fmt(p.amount);
+}
+function stepAmount(p, d) {
+  const v = d > 0 ? STEPS.find(s => s > p.amount + 1e-9) : [...STEPS].reverse().find(s => s < p.amount - 1e-9);
+  setAmount(p, v ?? p.amount);
+}
+function bindPanel(p) {
+  const el = $('#p' + p.i);
+  const u = p.ui = {
+    amt: $('.amt', el), acOn: $('.ac-on', el), acAt: $('.ac-at', el), ahOn: $('.ah-on', el), ahAt: $('.ah-at', el),
+    abOn: $('.ab-on', el), abN: $('.ab-n', el), main: $('.main-btn', el), half: $('.half-btn', el),
+    mainL1: $('.main-btn b', el), mainL2: $('.main-btn small', el), halfL2: $('.half-btn small', el),
+    status: $('.pstatus', el), lockables: el.querySelectorAll('.step,.q,.amt,.ac-on,.ac-at,.ah-on,.ah-at')
+  };
+  u.amt.addEventListener('change', () => setAmount(p, parseFloat(u.amt.value)));
+  el.querySelectorAll('.step').forEach(b => b.addEventListener('click', () => stepAmount(p, +b.dataset.d)));
+  el.querySelectorAll('.q').forEach(b => b.addEventListener('click', () => setAmount(p, +b.dataset.v)));
+  u.acOn.addEventListener('change', () => { p.ac.on = u.acOn.checked; });
+  u.ahOn.addEventListener('change', () => { p.ah.on = u.ahOn.checked; });
+  u.acAt.addEventListener('change', () => { p.ac.at = clampMult(u.acAt.value); u.acAt.value = fmt(p.ac.at); });
+  u.ahAt.addEventListener('change', () => { p.ah.at = clampMult(u.ahAt.value); u.ahAt.value = fmt(p.ah.at); });
+  u.abOn.addEventListener('change', () => {
+    if (u.abOn.checked) {
+      const n = parseInt(u.abN.value, 10) || 0;
+      p.ab.on = true; p.ab.left = n > 0 ? n : Infinity;
+      if (phase === 'betting') autoPlace(p);
+    } else p.ab.on = false;
+  });
+  u.main.addEventListener('click', () => {
+    unlockAudio();
+    const b = p.bet;
+    if (!b) placeBet(p, false);
+    else if (b.status === 'placed' || b.status === 'queued') cancelBet(p);
+    else if (b.status === 'active') cashOut(p, mult, false);
+  });
+  u.half.addEventListener('click', () => { unlockAudio(); cashOut(p, mult, true); });
+}
+
+function renderPanel(p) {
+  const b = p.bet, u = p.ui;
+  let cls, l1, l2;
+  if (!b) { cls = 'bet'; l1 = 'APOSTAR'; l2 = fmt(p.amount) + (phase === 'betting' ? '' : ' · siguiente ronda'); }
+  else if (b.status === 'placed') { cls = 'cancel'; l1 = 'CANCELAR'; l2 = `Apuesta de ${fmt(b.stake)} lista`; }
+  else if (b.status === 'queued') { cls = 'cancel'; l1 = 'CANCELAR'; l2 = 'Esperando la siguiente ronda'; }
+  else { cls = 'cash'; l1 = 'RETIRAR'; l2 = fmt(floor2(b.remaining * mult)); }
+  if (u.main._c !== cls) { u.main.className = 'main-btn ' + cls; u.main._c = cls; }
+  setText(u.mainL1, l1); setText(u.mainL2, l2);
+
+  const canHalf = !!b && b.status === 'active' && !b.halfDone && phase === 'flying';
+  if (u.half.disabled === canHalf) u.half.disabled = !canHalf;
+  setText(u.halfL2, canHalf ? fmt(floor2(b.remaining / 2 * mult)) : '');
+
+  const lock = !!b;
+  u.lockables.forEach(x => { if (x.disabled !== lock) x.disabled = lock; });
+  if (u.abN.disabled !== p.ab.on) u.abN.disabled = p.ab.on;
+
+  let st = '';
+  if (b && b.halfDone) st = `<span class="w">50% cobrado: +${fmt(b.payout)}</span> · en juego ${fmt(b.remaining)}`;
+  else if (p.last) st = p.last.payout > 0
+    ? `Última: <span class="w">+${fmt(p.last.payout)}</span> (${p.last.cashes.join(' · ')})`
+    : `Última: <span class="l">−${fmt(p.last.stake)}</span>`;
+  if (p.ab.on) st += `${st ? ' · ' : ''}Auto apuesta: quedan ${p.ab.left === Infinity ? '∞' : p.ab.left}`;
+  if (u.status._v !== st) { u.status.innerHTML = st; u.status._v = st; }
+}
+
+function renderOverlay(now) {
+  const big = $('#big'), sub = $('#sub'), bar = $('#bar');
+  setText($('#roundTag'), `Ronda #${S.round}`);
+  let bc = 'big', sc = 'sub';
+  if (phase === 'betting') {
+    const left = Math.max(0, CFG.BET_MS - (now - phaseStart));
+    setText(big, 'PREPARANDO DESPEGUE'); bc += ' small';
+    setText(sub, `Haz tus apuestas · ${(left / 1000).toFixed(1)} s`);
+    bar.hidden = false; $('#barFill').style.width = (left / CFG.BET_MS * 100) + '%';
+  } else if (phase === 'flying') {
+    setText(big, 'x' + fmt(mult)); setText(sub, ''); bar.hidden = true;
+  } else {
+    const maxed = crashPoint >= CFG.MAX;
+    setText(big, 'x' + fmt(crashPoint)); bc += maxed ? ' maxed' : ' crashed';
+    setText(sub, maxed ? '¡GANANCIA MÁXIMA!' : '¡SE FUE!'); sc += maxed ? '' : ' crashed';
+    bar.hidden = true;
+  }
+  if (big._c !== bc) { big.className = bc; big._c = bc; }
+  if (sub._c !== sc) { sub.className = sc; sub._c = sc; }
+}
+
+function renderHistory() {
+  $('#history').innerHTML = S.history.length
+    ? S.history.map(x => `<span class="chip ${chipClass(x)}">${fmt(x)}x</span>`).join('')
+    : '<span class="chip c-low">Sin rondas todavía</span>';
+}
+
+function renderLive() {
+  const total = bots.reduce((s, b) => s + b.stake, 0);
+  const cashed = bots.filter(b => b.won).length;
+  const mine = panels.filter(p => p.bet && p.bet.status !== 'queued').map(p =>
+    `<div class="rowb me"><span>Tú (${p.i === 0 ? 'A' : 'B'})</span><span>${fmt(p.bet.stake)}</span><span></span><span></span></div>`).join('');
+  const rows = bots.slice(0, 40).map(b => {
+    const cls = b.won ? 'won' : phase === 'crashed' ? 'lost' : '';
+    return `<div class="rowb ${cls}"><span>${b.name}</span><span>${fmt(b.stake)}</span><span class="w">${b.won ? 'x' + fmt(b.won) : ''}</span><span class="w">${b.won ? fmt(b.stake * b.won) : ''}</span></div>`;
+  }).join('');
+  $('#tab-live').innerHTML =
+    `<div class="live-head"><span>👨‍🚀 ${bots.length} jugadores · ${cashed} retiraron</span><span>Total ${fmt(total)}</span></div>
+     <div class="rowb hdr"><span>Jugador</span><span>Apuesta</span><span>Mult.</span><span>Ganancia</span></div>${mine}${rows}`;
+}
+
+function renderMine() {
+  $('#tab-mine').innerHTML = S.myBets.length
+    ? `<div class="rowb hdr"><span>Ronda</span><span>Apuesta</span><span>Retiro</span><span>Resultado</span></div>` +
+      S.myBets.map(r => {
+        const net = r.payout - r.stake;
+        return `<div class="rowb ${r.payout > 0 ? 'won' : 'lost'}"><span>#${r.r}</span><span>${fmt(r.stake)}</span><span class="w">${r.cashes.join(' ') || '—'}</span><span class="w">${net >= 0 ? '+' : ''}${fmt(net)}</span></div>`;
+      }).join('')
+    : '<div class="empty">Todavía no has apostado.</div>';
+}
+
+function renderStats() {
+  const st = S.stats, s = S.seen, net = st.won - st.bet;
+  const pct = k => s.n ? (k / s.n * 100).toFixed(1) + '%' : '—';
+  $('#tab-stats').innerHTML = `
+    <div class="stat"><span>Rondas apostadas</span><b>${st.rounds}</b></div>
+    <div class="stat"><span>Total apostado</span><b>${fmt(st.bet)}</b></div>
+    <div class="stat"><span>Total cobrado</span><b>${fmt(st.won)}</b></div>
+    <div class="stat"><span>Resultado neto</span><b style="color:${net >= 0 ? 'var(--green)' : 'var(--red)'}">${net >= 0 ? '+' : ''}${fmt(net)}</b></div>
+    <div class="stat"><span>RTP de tu sesión</span><b>${st.bet ? (st.won / st.bet * 100).toFixed(1) + '%' : '—'}</b></div>
+    <div class="stat"><span>RTP teórico</span><b>${(CFG.RTP * 100).toFixed(1)}%</b></div>
+    <div class="note">Rondas observadas: <b>${s.n}</b> · récord x${fmt(s.best)}</div>
+    <div class="stat"><span>Estado 2 (&lt; x2.0)</span><b>${pct(s.lt2)} <small style="color:var(--mut)">teórico 51.8%</small></b></div>
+    <div class="stat"><span>Estado 1 (x2.0 – x4.49)</span><b>${pct(s.s1)} <small style="color:var(--mut)">teórico 26.8%</small></b></div>
+    <div class="stat"><span>Estado 3 (≥ x4.5)</span><b>${pct(s.s3)} <small style="color:var(--mut)">teórico 21.4%</small></b></div>
+    <div class="stat"><span>≥ x10</span><b>${pct(s.ge10)} <small style="color:var(--mut)">teórico 9.7%</small></b></div>
+    <div class="note">Secuencia de estados (para pegar en el análisis de Markov):</div>
+    <textarea readonly onclick="this.select()">${s.seq}</textarea>`;
+}
+
+function renderUI(now) {
+  setText($('#balance'), fmt(S.balance));
+  renderOverlay(now);
+  panels.forEach(renderPanel);
+  if (dirty.history) { renderHistory(); dirty.history = false; }
+  if (dirty.bots) { renderLive(); dirty.bots = false; }
+  if (dirty.mine) { renderMine(); dirty.mine = false; }
+  if (dirty.stats) { renderStats(); dirty.stats = false; }
+}
+
+/* ---------- Controles generales ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['live', 'mine', 'stats'].forEach(t => { $('#tab-' + t).hidden = t !== b.dataset.tab; });
+}));
+const soundBtn = $('#soundBtn');
+function renderSound() { soundBtn.textContent = S.sound ? '🔊' : '🔇'; }
+soundBtn.addEventListener('click', () => { unlockAudio(); S.sound = !S.sound; renderSound(); save(); });
+
+// Reinicio en dos clics (confirm() puede estar bloqueado dentro de un iframe)
+const resetBtn = $('#resetBtn');
+let resetArmed = 0;
+resetBtn.addEventListener('click', () => {
+  if (panels.some(p => p.bet)) { toast('Cancela o termina tus apuestas antes de reiniciar', true); return; }
+  if (Date.now() - resetArmed < 3000) {
+    const keep = { round: S.round, sound: S.sound };
+    S = Object.assign(freshState(), keep);
+    panels.forEach(p => { p.last = null; p.ab.on = false; p.ui.abOn.checked = false; });
+    dirty = { bots: true, mine: true, stats: true, history: true };
+    save(); resetArmed = 0; resetBtn.textContent = '↺ Reiniciar';
+    toast(`Saldo reiniciado a ${fmt(CFG.START_BALANCE)}`);
+  } else {
+    resetArmed = Date.now(); resetBtn.textContent = '¿Seguro? Clic otra vez';
+    setTimeout(() => { if (Date.now() - resetArmed >= 3000) resetBtn.textContent = '↺ Reiniciar'; }, 3100);
+  }
+});
+document.addEventListener('pointerdown', unlockAudio);
+
+/* ================= Arranque ================= */
+load();
+$('#bets').innerHTML = panelHTML(0) + panelHTML(1);
+panels.forEach(bindPanel);
+renderSound();
+resize();
+startBetting(performance.now());
+
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000));
+  lastFrame = now;
+  step(now);
+  draw(now, dt);
+  renderUI(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
